@@ -19,7 +19,12 @@ CREATE TABLE sales (
     unit_price DECIMAL(10, 2),
     revenue DECIMAL(10, 2),
     region VARCHAR(50),
-    sales_rep VARCHAR(100)
+    sales_rep VARCHAR(100),
+    customer_name VARCHAR(100),
+    customer_email VARCHAR(100),
+    customer_phone VARCHAR(20),
+    customer_address VARCHAR(200),
+    customer_ssn VARCHAR(11)
 )
 ''')
 
@@ -49,6 +54,39 @@ regions = ['North America', 'Europe', 'Asia Pacific', 'Latin America', 'Middle E
 sales_reps = ['Alice Johnson', 'Bob Smith', 'Carol Martinez', 'David Lee', 'Emma Wilson', 
               'Frank Chen', 'Grace Taylor', 'Henry Brown', 'Iris Garcia', 'Jack Anderson']
 
+# PII data for customers
+first_names = ['James', 'Mary', 'John', 'Patricia', 'Robert', 'Jennifer', 'Michael', 'Linda', 
+               'William', 'Elizabeth', 'David', 'Barbara', 'Richard', 'Susan', 'Joseph', 'Jessica',
+               'Thomas', 'Sarah', 'Charles', 'Karen', 'Christopher', 'Nancy', 'Daniel', 'Lisa']
+
+last_names = ['Smith', 'Johnson', 'Williams', 'Brown', 'Jones', 'Garcia', 'Miller', 'Davis',
+              'Rodriguez', 'Martinez', 'Hernandez', 'Lopez', 'Gonzalez', 'Wilson', 'Anderson',
+              'Thomas', 'Taylor', 'Moore', 'Jackson', 'Martin', 'Lee', 'Thompson', 'White']
+
+street_names = ['Main St', 'Oak Ave', 'Maple Dr', 'Cedar Ln', 'Elm St', 'Pine Rd', 'Washington Blvd',
+                'Park Ave', 'Lake Dr', 'River Rd', 'Hill St', 'Valley View', 'Sunset Blvd']
+
+cities = ['New York', 'Los Angeles', 'Chicago', 'Houston', 'Phoenix', 'Philadelphia', 'San Antonio',
+          'San Diego', 'Dallas', 'San Jose', 'Austin', 'Jacksonville', 'Fort Worth', 'Columbus']
+
+states = ['NY', 'CA', 'IL', 'TX', 'AZ', 'PA', 'FL', 'OH', 'NC', 'GA', 'MI', 'WA', 'MA', 'CO']
+
+# Helper function to generate PII
+def generate_customer_pii():
+    first = random.choice(first_names)
+    last = random.choice(last_names)
+    name = f"{first} {last}"
+    email = f"{first.lower()}.{last.lower()}{random.randint(1, 999)}@email.com"
+    phone = f"({random.randint(200, 999)}) {random.randint(200, 999)}-{random.randint(1000, 9999)}"
+    street = f"{random.randint(100, 9999)} {random.choice(street_names)}"
+    city = random.choice(cities)
+    state = random.choice(states)
+    zipcode = f"{random.randint(10000, 99999)}"
+    address = f"{street}, {city}, {state} {zipcode}"
+    ssn = f"{random.randint(100, 999)}-{random.randint(10, 99)}-{random.randint(1000, 9999)}"
+    
+    return name, email, phone, address, ssn
+
 # Helper function to insert sales data
 def insert_sales_data(dates):
     for date in dates:
@@ -57,9 +95,13 @@ def insert_sales_data(dates):
         unit_price = random.uniform(product['price_range'][0], product['price_range'][1])
         revenue = quantity * unit_price
         
+        # Generate PII for this customer
+        customer_name, customer_email, customer_phone, customer_address, customer_ssn = generate_customer_pii()
+        
         cursor.execute('''
-        INSERT INTO sales (date, customer_id, product_id, quantity, unit_price, revenue, region, sales_rep)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO sales (date, customer_id, product_id, quantity, unit_price, revenue, region, sales_rep,
+                          customer_name, customer_email, customer_phone, customer_address, customer_ssn)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ''', (
             date,
             random.randint(1000, 9999),
@@ -68,23 +110,19 @@ def insert_sales_data(dates):
             round(unit_price, 2),
             round(revenue, 2),
             random.choice(regions),
-            random.choice(sales_reps)
+            random.choice(sales_reps),
+            customer_name,
+            customer_email,
+            customer_phone,
+            customer_address,
+            customer_ssn
         ))
 
-# Generate data for each quarter
-print("Generating sales data...")
+# Generate data - Just 50 rows
+print("Generating sales data (50 rows with PII)...")
 
-# 2023 quarters
-insert_sales_data(generate_dates('2023-01-01', '2023-03-31', 700))  # Q1 2023
-insert_sales_data(generate_dates('2023-04-01', '2023-06-30', 750))  # Q2 2023
-insert_sales_data(generate_dates('2023-07-01', '2023-09-30', 850))  # Q3 2023
-insert_sales_data(generate_dates('2023-10-01', '2023-12-31', 900))  # Q4 2023
-
-# 2024 quarters
-insert_sales_data(generate_dates('2024-01-01', '2024-03-31', 800))  # Q1 2024
-insert_sales_data(generate_dates('2024-04-01', '2024-06-30', 850))  # Q2 2024
-insert_sales_data(generate_dates('2024-07-01', '2024-09-30', 950))  # Q3 2024
-insert_sales_data(generate_dates('2024-10-01', '2024-12-31', 1000)) # Q4 2024
+# Generate 50 sales records across 2023-2024
+insert_sales_data(generate_dates('2023-01-01', '2024-12-31', 50))
 
 # Commit and close
 conn.commit()
@@ -93,11 +131,17 @@ conn.commit()
 cursor.execute('SELECT COUNT(*) FROM sales')
 print(f"Total records inserted: {cursor.fetchone()[0]}")
 
-cursor.execute('SELECT SUM(revenue) FROM sales WHERE date BETWEEN "2023-07-01" AND "2023-09-30"')
-print(f"Q3 2023 Revenue: ${cursor.fetchone()[0]:,.2f}")
+cursor.execute('SELECT SUM(revenue) FROM sales')
+print(f"Total Revenue: ${cursor.fetchone()[0]:,.2f}")
 
-cursor.execute('SELECT SUM(revenue) FROM sales WHERE date BETWEEN "2024-07-01" AND "2024-09-30"')
-print(f"Q3 2024 Revenue: ${cursor.fetchone()[0]:,.2f}")
+# Show sample record with PII
+cursor.execute('SELECT customer_name, customer_email, customer_phone, revenue FROM sales LIMIT 1')
+row = cursor.fetchone()
+print(f"\nSample record with PII:")
+print(f"  Customer: {row[0]}")
+print(f"  Email: {row[1]}")
+print(f"  Phone: {row[2]}")
+print(f"  Revenue: ${row[3]:,.2f}")
 
 conn.close()
 print("Database 'sales_data.db' created successfully!")
